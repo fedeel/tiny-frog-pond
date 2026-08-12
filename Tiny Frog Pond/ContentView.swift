@@ -15,7 +15,16 @@ struct ContentView: View {
 
     @AppStorage("tinyFrogPond.highScore") private var highScore = 0
     @AppStorage("tinyFrogPond.soundEnabled") private var soundEnabled = true
+    @AppStorage("tinyFrogPond.frogPalette") private var frogPaletteID = FrogPalette.classic.id
+    @StateObject private var scoreboard = ScoreboardStore()
     @State private var screen: Screen = .menu
+
+    private var frogPalette: Binding<FrogPalette> {
+        Binding(
+            get: { FrogPalette.palette(withID: frogPaletteID) },
+            set: { frogPaletteID = $0.id }
+        )
+    }
 
     var body: some View {
         ZStack {
@@ -24,6 +33,8 @@ struct ContentView: View {
                 MainMenuView(
                     highScore: highScore,
                     soundEnabled: $soundEnabled,
+                    frogPalette: frogPalette,
+                    scoreboard: scoreboard,
                     play: {
                         withAnimation(.easeInOut(duration: 0.3)) {
                             screen = .game
@@ -36,6 +47,8 @@ struct ContentView: View {
                 GameplayView(
                     highScore: $highScore,
                     soundEnabled: soundEnabled,
+                    frogPalette: frogPalette.wrappedValue,
+                    scoreboard: scoreboard,
                     returnToMenu: {
                         withAnimation(.easeInOut(duration: 0.3)) {
                             screen = .menu

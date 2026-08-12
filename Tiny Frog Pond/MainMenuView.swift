@@ -3,7 +3,10 @@ import SwiftUI
 struct MainMenuView: View {
     let highScore: Int
     @Binding var soundEnabled: Bool
+    @Binding var frogPalette: FrogPalette
+    @ObservedObject var scoreboard: ScoreboardStore
     let play: () -> Void
+    @State private var isShowingScoreboard = false
 
     var body: some View {
         ZStack {
@@ -19,76 +22,128 @@ struct MainMenuView: View {
 
             PondDecorations()
 
-            VStack(spacing: 0) {
-                Spacer(minLength: 24)
+            ScrollView {
+                VStack(spacing: 0) {
+                    Text("Tiny Frog Pond")
+                        .font(.system(size: 42, weight: .heavy, design: .rounded))
+                        .foregroundStyle(Color(red: 0.10, green: 0.31, blue: 0.31))
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.8)
 
-                Text("Tiny Frog Pond")
-                    .font(.system(size: 42, weight: .heavy, design: .rounded))
-                    .foregroundStyle(Color(red: 0.10, green: 0.31, blue: 0.31))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
+                    Text("Catch bugs. Dodge wasps. Survive!")
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(Color(red: 0.17, green: 0.39, blue: 0.39))
+                        .padding(.top, 6)
 
-                Text("Tap the bugs before they escape!")
-                    .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                    .foregroundStyle(Color(red: 0.17, green: 0.39, blue: 0.39))
-                    .padding(.top, 8)
+                    MenuFrogView(palette: frogPalette)
+                        .frame(height: 190)
 
-                MenuFrogView()
-                    .frame(height: 240)
-                    .padding(.vertical, 4)
+                    FrogPaletteSelector(selection: $frogPalette)
+                        .padding(.bottom, 18)
 
-                VStack(spacing: 14) {
-                    Button(action: play) {
-                        Label("Play", systemImage: "play.fill")
-                            .font(.system(.title3, design: .rounded, weight: .bold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 17)
-                            .foregroundStyle(.white)
-                            .background(
-                                Capsule()
-                                    .fill(Color(red: 0.20, green: 0.62, blue: 0.39))
-                                    .shadow(
-                                        color: Color.black.opacity(0.14),
-                                        radius: 10,
-                                        y: 6
-                                    )
-                            )
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Starts a new round")
-
-                    HStack(spacing: 10) {
-                        Label(
-                            "Best \(highScore)",
-                            systemImage: "trophy.fill"
-                        )
-
-                        Spacer()
-
-                        Button {
-                            soundEnabled.toggle()
-                        } label: {
-                            Label(
-                                soundEnabled ? "Sound on" : "Sound off",
-                                systemImage: soundEnabled
-                                    ? "speaker.wave.2.fill"
-                                    : "speaker.slash.fill"
-                            )
+                    VStack(spacing: 12) {
+                        Button(action: play) {
+                            Label("Play", systemImage: "play.fill")
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 15)
+                                .foregroundStyle(.white)
+                                .background(
+                                    Capsule()
+                                        .fill(Color(red: 0.20, green: 0.62, blue: 0.39))
+                                        .shadow(color: Color.black.opacity(0.14), radius: 10, y: 6)
+                                )
                         }
                         .buttonStyle(.plain)
-                    }
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(Color(red: 0.12, green: 0.36, blue: 0.34))
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 13)
-                    .background(.white.opacity(0.58), in: Capsule())
-                }
-                .frame(maxWidth: 360)
-                .padding(.horizontal, 28)
+                        .accessibilityHint("Starts a new survival run")
 
-                Spacer(minLength: 24)
+                        HStack(spacing: 8) {
+                            Button {
+                                isShowingScoreboard = true
+                            } label: {
+                                Label("Top 10", systemImage: "trophy.fill")
+                            }
+                            .buttonStyle(.plain)
+
+                            Text("Best \(highScore)")
+                                .frame(maxWidth: .infinity)
+
+                            Button {
+                                soundEnabled.toggle()
+                            } label: {
+                                Image(systemName: soundEnabled
+                                    ? "speaker.wave.2.fill"
+                                    : "speaker.slash.fill")
+                                    .frame(width: 26)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(soundEnabled ? "Sound on" : "Sound off")
+                        }
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(Color(red: 0.12, green: 0.36, blue: 0.34))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 13)
+                        .background(.white.opacity(0.58), in: Capsule())
+                    }
+                    .frame(maxWidth: 360)
+                    .padding(.horizontal, 24)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 24)
+                .padding(.bottom, 28)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .sheet(isPresented: $isShowingScoreboard) {
+            ScoreboardView(scoreboard: scoreboard)
+        }
+    }
+}
+
+private struct FrogPaletteSelector: View {
+    @Binding var selection: FrogPalette
+
+    var body: some View {
+        VStack(spacing: 9) {
+            Text("Frog color · \(selection.name)")
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(Color(red: 0.12, green: 0.36, blue: 0.34))
+
+            HStack(spacing: 14) {
+                ForEach(FrogPalette.allCases) { palette in
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            selection = palette
+                        }
+                    } label: {
+                        Circle()
+                            .fill(palette.base.color)
+                            .frame(width: 34, height: 34)
+                            .overlay {
+                                Circle()
+                                    .fill(palette.light.color)
+                                    .frame(width: 13, height: 13)
+                                    .offset(x: -6, y: -6)
+                            }
+                            .overlay {
+                                Circle()
+                                    .stroke(.white, lineWidth: selection == palette ? 4 : 1.5)
+                            }
+                            .shadow(
+                                color: selection == palette ? palette.dark.color.opacity(0.38) : .clear,
+                                radius: 5
+                            )
+                            .scaleEffect(selection == palette ? 1.12 : 1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(palette.name)
+                    .accessibilityAddTraits(selection == palette ? .isSelected : [])
+                }
             }
         }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
+        .background(.white.opacity(0.52), in: RoundedRectangle(cornerRadius: 22))
     }
 }
 
@@ -139,11 +194,13 @@ private struct ReedCluster: View {
 }
 
 private struct MenuFrogView: View {
+    let palette: FrogPalette
     @State private var isFloating = false
 
-    private let frogGreen = Color(red: 0.32, green: 0.71, blue: 0.38)
-    private let frogLight = Color(red: 0.55, green: 0.83, blue: 0.46)
-    private let frogDark = Color(red: 0.10, green: 0.32, blue: 0.23)
+    private var frogGreen: Color { palette.base.color }
+    private var frogLight: Color { palette.light.color }
+    private var frogDark: Color { palette.dark.color }
+    private var faceDark: Color { FrogPalette.classic.dark.color }
 
     var body: some View {
         ZStack {
@@ -186,8 +243,8 @@ private struct MenuFrogView: View {
                     }
 
                 HStack(spacing: 26) {
-                    FrogEye(outline: frogDark)
-                    FrogEye(outline: frogDark)
+                    FrogEye(outline: faceDark)
+                    FrogEye(outline: faceDark)
                 }
                 .offset(y: -41)
 
@@ -199,7 +256,7 @@ private struct MenuFrogView: View {
 
                 FrogSmile()
                     .stroke(
-                        frogDark,
+                        faceDark,
                         style: StrokeStyle(
                             lineWidth: 3,
                             lineCap: .round,

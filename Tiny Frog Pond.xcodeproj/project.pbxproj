@@ -8,6 +8,7 @@
 
 /* Begin PBXFileReference section */
 		8B1F8348301BD30D0036359C /* Tiny Frog Pond.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Tiny Frog Pond.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		9A0000000000000000000001 /* Tiny Frog PondTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "Tiny Frog PondTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -16,10 +17,22 @@
 			path = "Tiny Frog Pond";
 			sourceTree = "<group>";
 		};
+		9A0000000000000000000002 /* Tiny Frog PondTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "Tiny Frog PondTests";
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		8B1F8345301BD30D0036359C /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A0000000000000000000003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -33,6 +46,7 @@
 			isa = PBXGroup;
 			children = (
 				8B1F834A301BD30D0036359C /* Tiny Frog Pond */,
+				9A0000000000000000000002 /* Tiny Frog PondTests */,
 				8B1F8349301BD30D0036359C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -41,6 +55,7 @@
 			isa = PBXGroup;
 			children = (
 				8B1F8348301BD30D0036359C /* Tiny Frog Pond.app */,
+				9A0000000000000000000001 /* Tiny Frog PondTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -70,7 +85,40 @@
 			productReference = 8B1F8348301BD30D0036359C /* Tiny Frog Pond.app */;
 			productType = "com.apple.product-type.application";
 		};
+		9A0000000000000000000006 /* Tiny Frog PondTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9A000000000000000000000B /* Build configuration list for PBXNativeTarget "Tiny Frog PondTests" */;
+			buildPhases = (
+				9A0000000000000000000005 /* Sources */,
+				9A0000000000000000000003 /* Frameworks */,
+				9A0000000000000000000004 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				9A0000000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				9A0000000000000000000002 /* Tiny Frog PondTests */,
+			);
+			name = "Tiny Frog PondTests";
+			packageProductDependencies = (
+			);
+			productName = "Tiny Frog PondTests";
+			productReference = 9A0000000000000000000001 /* Tiny Frog PondTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXContainerItemProxy section */
+		9A0000000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8B1F8340301BD30D0036359C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B1F8347301BD30D0036359C;
+			remoteInfo = "Tiny Frog Pond";
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXProject section */
 		8B1F8340301BD30D0036359C /* Project object */ = {
@@ -82,6 +130,10 @@
 				TargetAttributes = {
 					8B1F8347301BD30D0036359C = {
 						CreatedOnToolsVersion = 26.6;
+					};
+					9A0000000000000000000006 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 8B1F8347301BD30D0036359C;
 					};
 				};
 			};
@@ -100,12 +152,20 @@
 			projectRoot = "";
 			targets = (
 				8B1F8347301BD30D0036359C /* Tiny Frog Pond */,
+				9A0000000000000000000006 /* Tiny Frog PondTests */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		8B1F8346301BD30D0036359C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A0000000000000000000004 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -122,7 +182,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		9A0000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		9A0000000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8B1F8347301BD30D0036359C /* Tiny Frog Pond */;
+			targetProxy = 9A0000000000000000000007 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		8B1F8351301BD30E0036359C /* Debug */ = {
@@ -331,6 +406,58 @@
 			};
 			name = Release;
 		};
+		9A0000000000000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R6J93566L7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "fedeel.Tiny-Frog-PondTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tiny Frog Pond.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tiny Frog Pond";
+				TEST_TARGET_NAME = "Tiny Frog Pond";
+			};
+			name = Debug;
+		};
+		9A000000000000000000000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = R6J93566L7;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "fedeel.Tiny-Frog-PondTests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tiny Frog Pond.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Tiny Frog Pond";
+				TEST_TARGET_NAME = "Tiny Frog Pond";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -348,6 +475,15 @@
 			buildConfigurations = (
 				8B1F8354301BD30E0036359C /* Debug */,
 				8B1F8355301BD30E0036359C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		9A000000000000000000000B /* Build configuration list for PBXNativeTarget "Tiny Frog PondTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9A0000000000000000000009 /* Debug */,
+				9A000000000000000000000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

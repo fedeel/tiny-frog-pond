@@ -14,19 +14,18 @@ final class GameScene: SKScene {
     private enum Name {
         static let pause = "pauseButton"
         static let resume = "resumeButton"
-        static let restart = "restartButton"
         static let menu = "menuButton"
     }
 
-    static let roundDuration: TimeInterval = 75
     private static let catchSound = SKAction.playSoundFileNamed(
         "slurp.wav",
         waitForCompletion: false
     )
 
-    var onGameOver: ((Int) -> Void)?
+    var onGameOver: ((CompletedRun) -> Void)?
     var onReturnToMenu: (() -> Void)?
     var soundEnabled = true
+    var frogPalette: FrogPalette = .classic
 
     private let backgroundLayer = SKNode()
     private let worldLayer = SKNode()
@@ -40,9 +39,12 @@ final class GameScene: SKScene {
 
     private var phase: Phase = .running
     private var score = 0
-    private var lives = 3
-    private var timeRemaining = GameScene.roundDuration
-    private var spawnAccumulator: TimeInterval = 0
+    private var health = GameplayTuning.startingHealth
+    private var activeGameplayTime: TimeInterval = 0
+    private var normalSpawnAccumulator: TimeInterval = 0
+    private var nextHeartSpawnTime: TimeInterval = 0
+    private var nextHazardSpawnTime: TimeInterval = 0
+    private var densityStage: GameplayTuning.DensityStage = .normal
     private var lastUpdateTime: TimeInterval = 0
     private var catchInProgress = false
     private var hasBuiltScene = false
@@ -68,25 +70,16 @@ final class GameScene: SKScene {
             return
         }
 
-        let deltaTime = min(currentTime - lastUpdateTime, 0.1)
+        let deltaTime = max(0, currentTime - lastUpdateTime)
         lastUpdateTime = currentTime
 
-        timeRemaining = max(0, timeRemaining - deltaTime)
+        activeGameplayTime += deltaTime
         updateTimerLabel()
+        updateDensityStageIfNeeded()
 
-        if timeRemaining <= 0 {
-            finishGame(reason: "Time’s up!")
-            return
-        }
-
-        spawnAccumulator += deltaTime
-        let progress = 1 - (timeRemaining / Self.roundDuration)
-        let spawnInterval = 1.28 - (0.52 * progress)
-
-        if spawnAccumulator >= spawnInterval {
-            spawnAccumulator = 0
-            spawnBug(progress: progress)
-        }
+        updateNormalBugSchedule(deltaTime: deltaTime)
+        updateHeartSchedule()
+        updateHazardSchedule()
     }
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -109,18 +102,13 @@ final class GameScene: SKScene {
         }
 
         if phase == .gameOver {
-            if containsNamedNode(Name.restart, in: touchedNodes) {
-                startNewGame()
-            } else if containsNamedNode(Name.menu, in: touchedNodes) {
-                onReturnToMenu?()
-            }
             return
         }
 
         if !catchInProgress,
-           let bug = touchedNodes.lazy.compactMap({ self.bugAncestor(from: $0) }).first,
-           !bug.isCaught {
-            catchBug(bug)
+           let object = touchedNodes.lazy.compactMap({ self.catchableAncestor(from: $0) }).first,
+           !object.isCaught {
+            catchObject(object)
         } else {
             createRipple(at: location)
         }
@@ -136,6 +124,12 @@ final class GameScene: SKScene {
         removeAllActions()
         worldLayer.removeAllActions()
         worldLayer.children.forEach { $0.removeAllActions() }
+        onGameOver = nil
+        onReturnToMenu = nil
+    }
+
+    func restartGame() {
+        startNewGame()
     }
 
     private func rebuildScene() {
@@ -168,14 +162,17 @@ final class GameScene: SKScene {
         worldLayer.removeAllChildren()
         worldLayer.isPaused = false
 
-        frog = FrogNode()
+        frog = FrogNode(palette: frogPalette)
         frog.position = CGPoint(x: size.width / 2, y: max(102, size.height * 0.125))
         worldLayer.addChild(frog)
 
         score = 0
-        lives = 3
-        timeRemaining = Self.roundDuration
-        spawnAccumulator = 0.72
+        health = GameplayTuning.startingHealth
+        activeGameplayTime = 0
+        normalSpawnAccumulator = 0.72
+        densityStage = .normal
+        nextHeartSpawnTime = GameplayTuning.heartEligibilityTime + randomHeartDelay()
+        nextHazardSpawnTime = GameplayTuning.hazardEligibilityTime + randomHazardDelay()
         lastUpdateTime = 0
         catchInProgress = false
         phase = .running
@@ -305,8 +302,8 @@ final class GameScene: SKScene {
     private func buildInterface() {
         let topY = size.height - 76
 
-        let scorePill = makePill(size: CGSize(width: 106, height: 44))
-        scorePill.position = CGPoint(x: 59, y: topY)
+        let scorePill = makePill(size: CGSize(width: 104, height: 44))
+        scorePill.position = CGPoint(x: 58, y: topY)
         interfaceLayer.addChild(scorePill)
 
         scoreLabel = makeLabel(fontSize: 17)
@@ -321,8 +318,8 @@ final class GameScene: SKScene {
         timerLabel.verticalAlignmentMode = .center
         timerPill.addChild(timerLabel)
 
-        let livesPill = makePill(size: CGSize(width: 82, height: 44))
-        livesPill.position = CGPoint(x: size.width - 92, y: topY)
+        let livesPill = makePill(size: CGSize(width: 112, height: 40))
+        livesPill.position = CGPoint(x: size.width / 2, y: topY - 52)
         interfaceLayer.addChild(livesPill)
 
         livesLabel = makeLabel(fontSize: 19)
@@ -367,11 +364,80 @@ final class GameScene: SKScene {
         return label
     }
 
-    private func spawnBug(progress: Double) {
-        let kind: BugNode.Kind
-        let roll = Double.random(in: 0..<1)
+    private func updateNormalBugSchedule(deltaTime: TimeInterval) {
+        normalSpawnAccumulator += deltaTime
+        let interval = GameplayTuning.normalBugSpawnInterval(at: activeGameplayTime)
+        guard normalSpawnAccumulator >= interval else { return }
 
-        if roll < 0.64 {
+        let activeNormalBugCount = worldLayer.children
+            .compactMap { $0 as? CatchableNode }
+            .filter { $0.category == .normalBug && !$0.isCaught }
+            .count
+        guard activeNormalBugCount < densityStage.maximumActiveNormalBugs else {
+            normalSpawnAccumulator = min(normalSpawnAccumulator, interval)
+            return
+        }
+
+        normalSpawnAccumulator = 0
+        spawnNormalBug()
+    }
+
+    private func updateHeartSchedule() {
+        guard GameplayTuning.heartsAreEligible(at: activeGameplayTime),
+              activeGameplayTime >= nextHeartSpawnTime,
+              !hasActiveCatchable(in: .heart) else { return }
+
+        guard health < GameplayTuning.maximumHealth else {
+            nextHeartSpawnTime = activeGameplayTime + randomHeartDelay()
+            return
+        }
+
+        spawnCatchable(SpecialCatchableNode(kind: .heart))
+    }
+
+    private func updateHazardSchedule() {
+        guard GameplayTuning.hazardsAreEligible(at: activeGameplayTime),
+              activeGameplayTime >= nextHazardSpawnTime,
+              !hasActiveCatchable(in: .hazard) else { return }
+        spawnCatchable(SpecialCatchableNode(kind: .angryWasp))
+    }
+
+    private func updateDensityStageIfNeeded() {
+        let newStage = GameplayTuning.densityStage(at: activeGameplayTime)
+        guard newStage != densityStage else { return }
+        densityStage = newStage
+        if let text = newStage.indicatorText {
+            showStatusIndicator(text, color: SKColor(red: 0.12, green: 0.45, blue: 0.41, alpha: 1))
+        }
+    }
+
+    private func spawnNormalBug() {
+        let roll = Double.random(in: 0..<1)
+        let kind: BugNode.Kind
+
+        if GameplayTuning.jewelBeetlesAreUnlocked(at: activeGameplayTime) {
+            if roll < 0.48 {
+                kind = .fly
+            } else if roll < 0.69 {
+                kind = .dragonfly
+            } else if roll < 0.80 {
+                kind = .goldenFirefly
+            } else if roll < 0.93 {
+                kind = .ladybug
+            } else {
+                kind = .jewelBeetle
+            }
+        } else if GameplayTuning.ladybugsAreUnlocked(at: activeGameplayTime) {
+            if roll < 0.52 {
+                kind = .fly
+            } else if roll < 0.76 {
+                kind = .dragonfly
+            } else if roll < 0.88 {
+                kind = .goldenFirefly
+            } else {
+                kind = .ladybug
+            }
+        } else if roll < 0.64 {
             kind = .fly
         } else if roll < 0.90 {
             kind = .dragonfly
@@ -379,45 +445,45 @@ final class GameScene: SKScene {
             kind = .goldenFirefly
         }
 
-        let bug = BugNode(kind: kind)
+        spawnCatchable(BugNode(kind: kind))
+    }
+
+    private func spawnCatchable(_ object: CatchableNode) {
         let entersFromLeft = Bool.random()
         let margin: CGFloat = 42
         let startX = entersFromLeft ? -margin : size.width + margin
         let endX = entersFromLeft ? size.width + margin : -margin
 
         let minimumY = max(270, size.height * 0.34)
-        let maximumY = max(minimumY + 30, size.height - 155)
-        bug.position = CGPoint(
+        let maximumY = max(minimumY + 30, size.height - 185)
+        object.position = CGPoint(
             x: startX,
             y: CGFloat.random(in: minimumY...maximumY)
         )
-        worldLayer.addChild(bug)
+        worldLayer.addChild(object)
 
-        let speedMultiplier = CGFloat(1 + progress * 0.25)
-        let duration = TimeInterval(
-            (size.width + margin * 2) / (kind.speed * speedMultiplier)
-        )
+        // Movement duration uses only the object's fixed speed. Density never changes it.
+        let duration = TimeInterval((size.width + margin * 2) / object.movementSpeed)
         let travel = SKAction.moveTo(x: endX, duration: duration)
         travel.timingMode = .linear
-
-        bug.run(
+        object.run(
             .sequence([
                 travel,
-                .run { [weak self, weak bug] in
-                    guard let self, let bug else { return }
-                    self.bugEscaped(bug)
+                .run { [weak self, weak object] in
+                    guard let self, let object else { return }
+                    self.catchableEscaped(object)
                 }
             ]),
             withKey: "travel"
         )
     }
 
-    private func catchBug(_ bug: BugNode) {
+    private func catchObject(_ object: CatchableNode) {
         catchInProgress = true
-        bug.isCaught = true
-        bug.removeAction(forKey: "travel")
+        object.isCaught = true
+        object.removeAction(forKey: "travel")
 
-        let target = bug.position
+        let target = object.position
         let start = frog.mouthPoint(in: worldLayer)
         let delta = CGPoint(x: target.x - start.x, y: target.y - start.y)
         let distance = hypot(delta.x, delta.y)
@@ -447,43 +513,93 @@ final class GameScene: SKScene {
 
         tongue.run(.sequence([
             extend,
-            .run { [weak self, weak bug] in
-                guard let self, let bug else { return }
-                self.score += bug.kind.points
-                self.updateScoreLabel()
-                self.createCatchParticles(at: target, color: bug.kind.particleColor)
-                self.performCatchHaptic()
+            .run { [weak self, weak object] in
+                guard let self, let object else { return }
+                self.applyCatchOutcome(of: object, at: target)
                 if self.soundEnabled {
                     self.run(Self.catchSound)
                 }
-                bug.playCaughtAnimation()
+                object.playCaughtAnimation()
             },
             .wait(forDuration: 0.09),
             .scaleX(to: 0.001, duration: 0.14),
-            .run { [weak self, weak bug, weak tongue] in
-                bug?.removeFromParent()
+            .run { [weak self, weak object, weak tongue] in
+                object?.removeFromParent()
                 tongue?.removeFromParent()
-                self?.frog.relax()
-                self?.catchInProgress = false
+                guard let self else { return }
+                self.frog.relax()
+                self.catchInProgress = false
+                if self.health == 0 {
+                    self.finishGame(reason: "That wasp stung!")
+                }
             }
         ]))
     }
 
-    private func bugEscaped(_ bug: BugNode) {
-        guard phase == .running, !bug.isCaught else {
-            bug.removeFromParent()
+    private func applyCatchOutcome(of object: CatchableNode, at position: CGPoint) {
+        switch object.outcome {
+        case .points(let points):
+            score += points
+            updateScoreLabel()
+            createCatchParticles(at: position, color: object.feedbackColor)
+            showFloatingFeedback("+\(points)", at: position, color: object.feedbackColor)
+            performCatchHaptic()
+        case .heal(let amount):
+            health = GameplayTuning.health(afterHealing: amount, from: health)
+            updateLivesLabel(animated: true)
+            createHeartBurst(at: position)
+            showFloatingFeedback("+1 HP", at: position, color: object.feedbackColor)
+            performCatchHaptic()
+            nextHeartSpawnTime = activeGameplayTime + randomHeartDelay()
+        case .damage(let amount):
+            health = GameplayTuning.health(afterDamage: amount, from: health)
+            updateLivesLabel(animated: true)
+            createDangerFeedback(at: position)
+            showFloatingFeedback("-2 HP", at: position, color: object.feedbackColor)
+            performDangerHaptic()
+            nextHazardSpawnTime = activeGameplayTime + randomHazardDelay()
+            if health == 0 {
+                finishGame(reason: "That wasp stung!")
+            }
+        }
+    }
+
+    private func catchableEscaped(_ object: CatchableNode) {
+        guard phase == .running, !object.isCaught else {
+            object.removeFromParent()
             return
         }
 
-        bug.removeFromParent()
-        lives -= 1
-        updateLivesLabel(animated: true)
-        frog.reactToMiss()
-        performMissHaptic()
-
-        if lives <= 0 {
-            finishGame(reason: "The bugs got away!")
+        object.removeFromParent()
+        switch object.category {
+        case .normalBug:
+            health = GameplayTuning.health(afterDamage: 1, from: health)
+            updateLivesLabel(animated: true)
+            frog.reactToMiss()
+            performMissHaptic()
+            if health == 0 {
+                finishGame(reason: "The bugs got away!")
+            }
+        case .heart:
+            nextHeartSpawnTime = activeGameplayTime + randomHeartDelay()
+        case .hazard:
+            nextHazardSpawnTime = activeGameplayTime + randomHazardDelay()
         }
+    }
+
+    private func hasActiveCatchable(in category: CatchableCategory) -> Bool {
+        worldLayer.children.contains {
+            guard let object = $0 as? CatchableNode else { return false }
+            return object.category == category && !object.isCaught
+        }
+    }
+
+    private func randomHeartDelay() -> TimeInterval {
+        .random(in: GameplayTuning.heartMinimumDelay...GameplayTuning.heartMaximumDelay)
+    }
+
+    private func randomHazardDelay() -> TimeInterval {
+        .random(in: GameplayTuning.hazardMinimumDelay...GameplayTuning.hazardMaximumDelay)
     }
 
     private func createRipple(at position: CGPoint) {
@@ -528,6 +644,103 @@ final class GameScene: SKScene {
         }
     }
 
+    private func createHeartBurst(at position: CGPoint) {
+        createCatchParticles(
+            at: position,
+            color: SKColor(red: 0.96, green: 0.31, blue: 0.46, alpha: 1)
+        )
+        for index in 0..<4 {
+            let heart = SKLabelNode(fontNamed: "AvenirNext-Bold")
+            heart.text = "♥"
+            heart.fontSize = 15
+            heart.fontColor = SKColor(red: 0.98, green: 0.35, blue: 0.48, alpha: 1)
+            heart.position = position
+            heart.zPosition = 46
+            worldLayer.addChild(heart)
+
+            let direction: CGFloat = index.isMultiple(of: 2) ? -1 : 1
+            heart.run(.sequence([
+                .group([
+                    .moveBy(
+                        x: direction * CGFloat(12 + index * 5),
+                        y: CGFloat(28 + index * 8),
+                        duration: 0.42
+                    ),
+                    .fadeOut(withDuration: 0.42),
+                    .scale(to: 0.6, duration: 0.42)
+                ]),
+                .removeFromParent()
+            ]))
+        }
+    }
+
+    private func createDangerFeedback(at position: CGPoint) {
+        createCatchParticles(
+            at: position,
+            color: SKColor(red: 0.95, green: 0.15, blue: 0.10, alpha: 1)
+        )
+
+        let flash = SKShapeNode(rectOf: size)
+        flash.position = CGPoint(x: size.width / 2, y: size.height / 2)
+        flash.fillColor = SKColor(red: 0.90, green: 0.05, blue: 0.05, alpha: 0.18)
+        flash.strokeColor = .clear
+        flash.zPosition = 450
+        interfaceLayer.addChild(flash)
+        flash.run(.sequence([.fadeOut(withDuration: 0.22), .removeFromParent()]))
+
+        let shake = SKAction.sequence([
+            .moveBy(x: -6, y: 1, duration: 0.035),
+            .moveBy(x: 12, y: -2, duration: 0.07),
+            .moveBy(x: -10, y: 2, duration: 0.06),
+            .moveBy(x: 4, y: -1, duration: 0.035)
+        ])
+        worldLayer.run(shake, withKey: "dangerShake")
+    }
+
+    private func showFloatingFeedback(_ text: String, at position: CGPoint, color: SKColor) {
+        let label = makeLabel(fontSize: 19)
+        label.text = text
+        label.fontColor = color
+        label.position = CGPoint(x: position.x, y: position.y + 22)
+        label.zPosition = 52
+        worldLayer.addChild(label)
+        label.run(.sequence([
+            .group([
+                .moveBy(x: 0, y: 34, duration: 0.52),
+                .fadeOut(withDuration: 0.52)
+            ]),
+            .removeFromParent()
+        ]))
+    }
+
+    private func showStatusIndicator(_ text: String, color: SKColor) {
+        let pill = makePill(size: CGSize(width: 180, height: 38))
+        pill.fillColor = SKColor.white.withAlphaComponent(0.88)
+        pill.position = CGPoint(x: size.width / 2, y: size.height - 188)
+        pill.alpha = 0
+        pill.setScale(0.88)
+        pill.zPosition = 180
+        interfaceLayer.addChild(pill)
+
+        let label = makeLabel(fontSize: 16)
+        label.text = text
+        label.fontColor = color
+        label.verticalAlignmentMode = .center
+        pill.addChild(label)
+
+        let appear = SKAction.group([
+            .fadeIn(withDuration: 0.15),
+            .scale(to: 1, duration: 0.18)
+        ])
+        appear.timingMode = .easeOut
+        pill.run(.sequence([
+            appear,
+            .wait(forDuration: 1.5),
+            .fadeOut(withDuration: 0.28),
+            .removeFromParent()
+        ]))
+    }
+
     private func showPause() {
         guard phase == .running else { return }
         phase = .paused
@@ -554,14 +767,9 @@ final class GameScene: SKScene {
         guard phase == .running else { return }
         phase = .gameOver
         worldLayer.isPaused = true
-        onGameOver?(score)
-
-        overlay = makeOverlay(
-            title: "Round Over",
-            subtitle: "\(reason)  Score: \(score)",
-            primaryTitle: "Play Again",
-            primaryName: Name.restart
-        )
+        lastUpdateTime = 0
+        showStatusIndicator(reason, color: SKColor(red: 0.68, green: 0.14, blue: 0.17, alpha: 1))
+        onGameOver?(CompletedRun(score: score, survivalTime: activeGameplayTime))
     }
 
     private func makeOverlay(
@@ -668,7 +876,9 @@ final class GameScene: SKScene {
     }
 
     private func updateLivesLabel(animated: Bool) {
-        livesLabel.text = String(repeating: "♥", count: max(0, lives))
+        let filled = String(repeating: "♥", count: health)
+        let empty = String(repeating: "♡", count: GameplayTuning.maximumHealth - health)
+        livesLabel.text = filled + empty
 
         guard animated else { return }
         let pulse = SKAction.sequence([
@@ -679,15 +889,14 @@ final class GameScene: SKScene {
     }
 
     private func updateTimerLabel() {
-        let seconds = Int(ceil(timeRemaining))
-        timerLabel.text = String(format: "%d:%02d", seconds / 60, seconds % 60)
+        timerLabel.text = formattedSurvivalTime(activeGameplayTime)
     }
 
-    private func bugAncestor(from node: SKNode) -> BugNode? {
+    private func catchableAncestor(from node: SKNode) -> CatchableNode? {
         var candidate: SKNode? = node
         while let current = candidate {
-            if let bug = current as? BugNode {
-                return bug
+            if let object = current as? CatchableNode {
+                return object
             }
             candidate = current.parent
         }
@@ -720,6 +929,14 @@ final class GameScene: SKScene {
         let generator = UINotificationFeedbackGenerator()
         generator.prepare()
         generator.notificationOccurred(.warning)
+        #endif
+    }
+
+    private func performDangerHaptic() {
+        #if canImport(UIKit)
+        let generator = UINotificationFeedbackGenerator()
+        generator.prepare()
+        generator.notificationOccurred(.error)
         #endif
     }
 }

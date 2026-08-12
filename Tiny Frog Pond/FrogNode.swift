@@ -1,12 +1,14 @@
 import SpriteKit
 
 final class FrogNode: SKNode {
+    let palette: FrogPalette
     private let bodyRoot = SKNode()
     private let eyesRoot = SKNode()
     private let smile = SKShapeNode()
     private let openMouth = SKShapeNode(ellipseOf: CGSize(width: 25, height: 15))
 
-    override init() {
+    init(palette: FrogPalette = .classic) {
+        self.palette = palette
         super.init()
         zPosition = 40
         buildLilyPad()
@@ -82,9 +84,10 @@ final class FrogNode: SKNode {
         bodyRoot.zPosition = 3
         addChild(bodyRoot)
 
-        let green = SKColor(red: 0.32, green: 0.71, blue: 0.38, alpha: 1)
-        let lightGreen = SKColor(red: 0.55, green: 0.83, blue: 0.46, alpha: 1)
-        let darkGreen = SKColor(red: 0.10, green: 0.32, blue: 0.23, alpha: 1)
+        let green = palette.base.spriteColor
+        let lightGreen = palette.light.spriteColor
+        let darkGreen = palette.dark.spriteColor
+        let faceColor = FrogPalette.classic.dark.spriteColor
 
         for x in [-43.0, 43.0] {
             let leg = SKShapeNode(ellipseOf: CGSize(width: 48, height: 25))
@@ -115,13 +118,13 @@ final class FrogNode: SKNode {
         for x in [-27.0, 27.0] {
             let eye = SKShapeNode(circleOfRadius: 17)
             eye.fillColor = .white
-            eye.strokeColor = darkGreen.withAlphaComponent(0.35)
+            eye.strokeColor = faceColor.withAlphaComponent(0.35)
             eye.lineWidth = 2
             eye.position.x = x
             eyesRoot.addChild(eye)
 
             let pupil = SKShapeNode(circleOfRadius: 8)
-            pupil.fillColor = darkGreen
+            pupil.fillColor = faceColor
             pupil.strokeColor = .clear
             pupil.position.y = 1
             eye.addChild(pupil)
@@ -148,13 +151,13 @@ final class FrogNode: SKNode {
             control: CGPoint(x: 0, y: 27)
         )
         smile.path = smilePath
-        smile.strokeColor = darkGreen
+        smile.strokeColor = faceColor
         smile.lineWidth = 2.5
         smile.lineCap = .round
         smile.zPosition = 5
         bodyRoot.addChild(smile)
 
-        openMouth.fillColor = darkGreen
+        openMouth.fillColor = faceColor
         openMouth.strokeColor = .clear
         openMouth.position.y = 34
         openMouth.zPosition = 5

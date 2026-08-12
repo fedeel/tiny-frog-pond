@@ -1,16 +1,20 @@
 import SpriteKit
 
-final class BugNode: SKNode {
+final class BugNode: CatchableNode {
     enum Kind: CaseIterable {
         case fly
         case dragonfly
         case goldenFirefly
+        case ladybug
+        case jewelBeetle
 
         var points: Int {
             switch self {
             case .fly: 1
             case .dragonfly: 2
             case .goldenFirefly: 5
+            case .ladybug: 3
+            case .jewelBeetle: 4
             }
         }
 
@@ -19,6 +23,8 @@ final class BugNode: SKNode {
             case .fly: 90
             case .dragonfly: 150
             case .goldenFirefly: 118
+            case .ladybug: 112
+            case .jewelBeetle: 140
             }
         }
 
@@ -27,21 +33,26 @@ final class BugNode: SKNode {
             case .fly: SKColor(red: 0.32, green: 0.36, blue: 0.39, alpha: 1)
             case .dragonfly: SKColor(red: 0.20, green: 0.72, blue: 0.76, alpha: 1)
             case .goldenFirefly: SKColor(red: 1.0, green: 0.77, blue: 0.20, alpha: 1)
+            case .ladybug: SKColor(red: 0.91, green: 0.20, blue: 0.20, alpha: 1)
+            case .jewelBeetle: SKColor(red: 0.10, green: 0.76, blue: 0.69, alpha: 1)
             }
         }
     }
 
     let kind: Kind
-    var isCaught = false
 
     private let art = SKNode()
 
     init(kind: Kind) {
         self.kind = kind
-        super.init()
+        super.init(
+            outcome: .points(kind.points),
+            category: .normalBug,
+            movementSpeed: kind.speed,
+            feedbackColor: kind.particleColor
+        )
 
         name = "bug"
-        zPosition = 30
 
         let hitArea = SKShapeNode(ellipseOf: CGSize(width: 62, height: 52))
         hitArea.fillColor = SKColor.white.withAlphaComponent(0.001)
@@ -56,6 +67,10 @@ final class BugNode: SKNode {
             buildDragonfly()
         case .goldenFirefly:
             buildGoldenFirefly()
+        case .ladybug:
+            buildLadybug()
+        case .jewelBeetle:
+            buildJewelBeetle()
         }
 
         let bob = SKAction.sequence([
@@ -68,18 +83,6 @@ final class BugNode: SKNode {
 
     required init?(coder aDecoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    func playCaughtAnimation() {
-        removeAction(forKey: "travel")
-
-        let pop = SKAction.group([
-            .scale(to: 1.45, duration: 0.12),
-            .fadeOut(withDuration: 0.12),
-            .rotate(byAngle: 0.35, duration: 0.12)
-        ])
-        pop.timingMode = .easeOut
-        run(pop)
     }
 
     private func buildFly() {
@@ -169,6 +172,91 @@ final class BugNode: SKNode {
             .fadeAlpha(to: 1, duration: 0.48)
         ])
         glow.run(.repeatForever(pulse))
+    }
+
+    private func buildLadybug() {
+        let leftWing = wing(size: CGSize(width: 20, height: 10))
+        leftWing.position = CGPoint(x: -12, y: 5)
+        leftWing.zRotation = 0.45
+        art.addChild(leftWing)
+
+        let rightWing = wing(size: CGSize(width: 20, height: 10))
+        rightWing.position = CGPoint(x: 12, y: 5)
+        rightWing.zRotation = -0.45
+        art.addChild(rightWing)
+
+        let shell = SKShapeNode(ellipseOf: CGSize(width: 27, height: 31))
+        shell.fillColor = SKColor(red: 0.91, green: 0.20, blue: 0.20, alpha: 1)
+        shell.strokeColor = SKColor(red: 0.39, green: 0.09, blue: 0.10, alpha: 1)
+        shell.lineWidth = 2
+        art.addChild(shell)
+
+        let seam = SKShapeNode(rectOf: CGSize(width: 2, height: 26), cornerRadius: 1)
+        seam.fillColor = SKColor(red: 0.30, green: 0.08, blue: 0.09, alpha: 1)
+        seam.strokeColor = .clear
+        seam.position.y = -1
+        art.addChild(seam)
+
+        for point in [
+            CGPoint(x: -7, y: 5), CGPoint(x: 7, y: 5),
+            CGPoint(x: -7, y: -7), CGPoint(x: 7, y: -7)
+        ] {
+            let spot = SKShapeNode(circleOfRadius: 2.7)
+            spot.fillColor = SKColor(red: 0.18, green: 0.08, blue: 0.08, alpha: 1)
+            spot.strokeColor = .clear
+            spot.position = point
+            art.addChild(spot)
+        }
+
+        let head = SKShapeNode(ellipseOf: CGSize(width: 19, height: 11))
+        head.fillColor = SKColor(red: 0.18, green: 0.10, blue: 0.09, alpha: 1)
+        head.strokeColor = .clear
+        head.position.y = 14
+        art.addChild(head)
+        addEyes(to: art, spacing: 4, y: 17, size: 3.5)
+        flap(leftWing, direction: 1)
+        flap(rightWing, direction: -1)
+    }
+
+    private func buildJewelBeetle() {
+        let shine = SKShapeNode(ellipseOf: CGSize(width: 36, height: 39))
+        shine.fillColor = SKColor(red: 0.15, green: 0.86, blue: 0.77, alpha: 0.20)
+        shine.strokeColor = .clear
+        shine.glowWidth = 6
+        art.addChild(shine)
+
+        let shell = SKShapeNode(ellipseOf: CGSize(width: 24, height: 34))
+        shell.fillColor = SKColor(red: 0.08, green: 0.65, blue: 0.61, alpha: 1)
+        shell.strokeColor = SKColor(red: 0.04, green: 0.29, blue: 0.37, alpha: 1)
+        shell.lineWidth = 2
+        art.addChild(shell)
+
+        let highlight = SKShapeNode(ellipseOf: CGSize(width: 6, height: 20))
+        highlight.fillColor = SKColor.white.withAlphaComponent(0.40)
+        highlight.strokeColor = .clear
+        highlight.position = CGPoint(x: -5, y: 2)
+        highlight.zRotation = -0.12
+        art.addChild(highlight)
+
+        for side: CGFloat in [-1, 1] {
+            for y: CGFloat in [-8, 0, 8] {
+                let legPath = CGMutablePath()
+                legPath.move(to: CGPoint(x: side * 8, y: y))
+                legPath.addLine(to: CGPoint(x: side * 18, y: y - 3))
+                let leg = SKShapeNode(path: legPath)
+                leg.strokeColor = SKColor(red: 0.04, green: 0.27, blue: 0.32, alpha: 1)
+                leg.lineWidth = 2
+                leg.lineCap = .round
+                art.addChild(leg)
+            }
+        }
+
+        addEyes(to: art, spacing: 4.5, y: 13, size: 3.8)
+        let shimmer = SKAction.sequence([
+            .fadeAlpha(to: 0.42, duration: 0.65),
+            .fadeAlpha(to: 0.12, duration: 0.65)
+        ])
+        shine.run(.repeatForever(shimmer))
     }
 
     private func wing(size: CGSize) -> SKShapeNode {
