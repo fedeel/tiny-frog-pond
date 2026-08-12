@@ -37,6 +37,8 @@ struct MainMenuView: View {
 
                     MenuFrogView(palette: frogPalette)
                         .frame(height: 190)
+                        .padding(.top, 32)
+                        .padding(.bottom, 24)
 
                     FrogPaletteSelector(selection: $frogPalette)
                         .padding(.bottom, 18)
